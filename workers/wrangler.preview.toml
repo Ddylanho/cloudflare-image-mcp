@@ -1,0 +1,50 @@
+# Cloudflare Workers Previews only:
+#
+#     npx wrangler preview --config workers/wrangler.preview.toml
+#
+# Never use this file with `wrangler deploy`: it carries the production Worker's
+# name, and deploying it would point production at the preview resources.
+# Production is deployed by .github/workflows/deploy-workers.yml.
+#
+# Secrets (API_KEYS, ADMIN_API_KEY, PROVIDER_DATA_KEY) are set in the dashboard
+# under Previews Base, with values that differ from production.
+#
+# Every binding points at a preview resource, at top level and under
+# `previews`, so a migration run with this file cannot reach production data:
+#
+#     cd workers && npx wrangler d1 migrations apply PROVIDER_DB --remote --config wrangler.preview.toml
+
+name = "cloudflare-image-mcp"
+compatibility_date = "2025-01-01"
+main = "src/index.ts"
+
+# Build the client first: npm --prefix client ci && npm --prefix client run build
+[assets]
+directory = "../client/dist"
+binding = "ASSETS"
+not_found_handling = "none"
+run_worker_first = true
+
+[vars]
+IMAGE_EXPIRY_HOURS = "24"
+
+[[r2_buckets]]
+binding = "IMAGE_BUCKET"
+bucket_name = "cloudflare-image-mcp-preview-images"
+
+[[d1_databases]]
+binding = "PROVIDER_DB"
+database_name = "cloudflare-image-mcp-preview"
+database_id = "REPLACE_WITH_PREVIEW_D1_ID"
+
+[previews.vars]
+IMAGE_EXPIRY_HOURS = "24"
+
+[[previews.r2_buckets]]
+binding = "IMAGE_BUCKET"
+bucket_name = "cloudflare-image-mcp-preview-images"
+
+[[previews.d1_databases]]
+binding = "PROVIDER_DB"
+database_name = "cloudflare-image-mcp-preview"
+database_id = "REPLACE_WITH_PREVIEW_D1_ID"

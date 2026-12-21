@@ -172,6 +172,26 @@ To cut a versioned release (bump `workers/package.json`, auto-tag + Release note
 
 ---
 
+## Pull request previews (Cloudflare Workers Builds)
+
+Optional, and separate from the GitHub Actions deploy.
+`workers/wrangler.preview.toml` describes previews only; never pass it to
+`wrangler deploy`.
+
+1. Create a D1 database `cloudflare-image-mcp-preview` and an R2 bucket
+   `cloudflare-image-mcp-preview-images`, then put the database id in both
+   `database_id` fields of that file.
+2. Apply the migrations from `workers/`:
+   `npx wrangler d1 migrations apply PROVIDER_DB --remote --config wrangler.preview.toml`
+3. In the Worker's **Previews Base** settings, add `API_KEYS`, `ADMIN_API_KEY`
+   and `PROVIDER_DATA_KEY` with values that differ from production.
+4. In the build settings, keep the root directory `/` and set:
+   - Build command: `npm --prefix client ci && npm --prefix client run build && npm run build`
+   - Non-production deploy command: `npx wrangler preview --config workers/wrangler.preview.toml`
+
+All previews share the one preview database, so a branch that changes the schema
+affects the others.
+
 ## 📋 Troubleshooting
 
 | Issue                    | Solution                                                                                                           |
