@@ -35,7 +35,7 @@ bucket_name = "cloudflare-image-mcp-preview-images"
 [[d1_databases]]
 binding = "PROVIDER_DB"
 database_name = "cloudflare-image-mcp-preview"
-database_id = "REPLACE_WITH_PREVIEW_D1_ID"
+database_id = "068f0b06-255d-4d5b-9575-92a0836830d5"
 
 [previews.vars]
 IMAGE_EXPIRY_HOURS = "24"
@@ -47,4 +47,4 @@ bucket_name = "cloudflare-image-mcp-preview-images"
 [[previews.d1_databases]]
 binding = "PROVIDER_DB"
 database_name = "cloudflare-image-mcp-preview"
-database_id = "REPLACE_WITH_PREVIEW_D1_ID"
+database_id = "068f0b06-255d-4d5b-9575-92a0836830d5"
