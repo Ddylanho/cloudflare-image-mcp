@@ -40,6 +40,14 @@ export interface ImageStore {
 }
 
 /**
+ * Stored in place of an API token, this value makes a D1 credential run
+ * through the Worker's own AI binding, so no Cloudflare token has to exist.
+ * The credential row stays the switch (ADR-001): weight, disable and
+ * cooldown apply to it like to any other key.
+ */
+export const WORKERS_AI_BINDING_TOKEN = "workers-ai-binding";
+
+/**
  * Production transport: Cloudflare Workers AI via REST API. Accounts come
  * from database-only credential management (ADR-001); that is the only
  * remaining source, so the credential tag is a literal rather than a label
@@ -48,10 +56,12 @@ export interface ImageStore {
 export class RestAITransport implements AITransport {
   private aiAccounts: AIAccount[];
   private pool?: ProviderPool;
+  private ai?: Ai;
 
-  constructor(accounts: AIAccount[], pool?: ProviderPool) {
+  constructor(accounts: AIAccount[], pool?: ProviderPool, ai?: Ai) {
     this.aiAccounts = accounts;
     this.pool = pool;
+    this.ai = ai;
   }
 
   async run(
@@ -163,7 +173,7 @@ export class RestAITransport implements AITransport {
   private scrubSecrets(text: string): string {
     let out = text;
     for (const account of this.aiAccounts) {
-      if (account.api_token) {
+      if (account.api_token && account.api_token !== WORKERS_AI_BINDING_TOKEN) {
         out = out.split(account.api_token).join("[redacted]");
       }
       if (account.account_id) {
@@ -171,6 +181,21 @@ export class RestAITransport implements AITransport {
       }
     }
     return out;
+  }
+
+  /** Run one call on the AI binding; the raw response matches REST. */
+  private async runOnBinding(
+    modelId: string,
+    input: Record<string, unknown>
+  ): Promise<Response> {
+    if (!this.ai) {
+      throw new Error(
+        "This credential uses the Workers AI binding, but the Worker has no AI binding"
+      );
+    }
+    return (await this.ai.run(modelId as keyof AiModels, input as never, {
+      returnRawResponse: true,
+    })) as unknown as Response;
   }
 
   private async runWithAccount(
@@ -182,6 +207,7 @@ export class RestAITransport implements AITransport {
     images?: string[]
   ): Promise<unknown> {
     let response: Response;
+    const onBinding = account.api_token === WORKERS_AI_BINDING_TOKEN;
 
     if (model.inputFormat === "multipart") {
       // Multipart form data (FLUX 2 models)
@@ -216,13 +242,26 @@ export class RestAITransport implements AITransport {
         );
       }
 
-      response = await fetch(url, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${account.api_token}`,
-        },
-        body: form,
-      });
+      if (onBinding) {
+        // The binding takes a serialized body; Response supplies the boundary.
+        const encoded = new Response(form);
+        response = await this.runOnBinding(model.id, {
+          multipart: {
+            body: encoded.body,
+            contentType: encoded.headers.get("content-type"),
+          },
+        });
+      } else {
+        response = await fetch(url, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${account.api_token}`,
+          },
+          body: form,
+        });
+      }
+    } else if (onBinding) {
+      response = await this.runOnBinding(model.id, payload);
     } else {
       // JSON format
       response = await fetch(url, {

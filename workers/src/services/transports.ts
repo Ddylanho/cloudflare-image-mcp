@@ -21,7 +21,7 @@ import { RestAITransport, type AITransport } from "./generation-adapters.js";
 import { AGNES_API_BASE_URL, OpenAITransport } from "./openai-transport.js";
 
 /** Builds the transport for one registry key from that provider's pool. */
-export type TransportFactory = (pool: ProviderPool) => AITransport;
+export type TransportFactory = (pool: ProviderPool, ai?: Ai) => AITransport;
 
 /**
  * The transport registry. Keys are `providers.transport` values; a model's
@@ -30,12 +30,13 @@ export type TransportFactory = (pool: ProviderPool) => AITransport;
  * touching this map (R2-Q3a).
  */
 export const TRANSPORT_FACTORIES: Readonly<Record<string, TransportFactory>> = {
-  "cloudflare-rest": (pool) =>
+  "cloudflare-rest": (pool, ai) =>
     new RestAITransport(
       pool
         .entries()
         .map((e) => ({ account_id: e.accountId, api_token: e.apiToken })),
-      pool
+      pool,
+      ai
     ),
   // OpenAI Images wire format (R3-Agnes). The keys of `providers.transport`
   // and this registry are one vocabulary, so the provider row seeded by
@@ -95,6 +96,8 @@ export class DispatchingAITransport implements AITransport {
       factories: Readonly<Record<string, TransportFactory>>;
       /** Credentials for a transport key; undefined = provider has none. */
       poolFor: (transport: string) => ProviderPool | undefined;
+      /** Workers AI binding, for credentials that name it. */
+      ai?: Ai;
     }
   ) {}
 
@@ -121,7 +124,7 @@ export class DispatchingAITransport implements AITransport {
     const pool = this.deps.poolFor(key);
     if (!pool) throw noCredentialsError(key);
 
-    const transport = this.deps.factories[key](pool);
+    const transport = this.deps.factories[key](pool, this.deps.ai);
     this.resolved.set(key, transport);
     return transport;
   }

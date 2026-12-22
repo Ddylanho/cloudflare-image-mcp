@@ -183,6 +183,7 @@ export class ImageGeneratorService {
       new DispatchingAITransport({
         factories: deps?.transportFactories ?? TRANSPORT_FACTORIES,
         poolFor: (transport) => pools?.forTransport(transport),
+        ai: env.AI,
       });
 
     // Database-only credentials (ADR-001): a servable pool is required.

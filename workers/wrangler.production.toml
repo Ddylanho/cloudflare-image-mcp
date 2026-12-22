@@ -1,0 +1,37 @@
+# Production Worker deployed by Cloudflare Workers Builds:
+#
+#     cd workers && npx wrangler deploy --config wrangler.production.toml
+#
+# The GitHub Actions deploy generates its own wrangler.toml and does not read
+# this file. Secrets (API_KEYS, PROVIDER_DATA_KEY) are set on the Worker.
+# Setup: docs/DEPLOY.md.
+
+name = "cloudflare-image-mcp"
+compatibility_date = "2025-01-01"
+main = "src/index.ts"
+workers_dev = true
+
+[assets]
+directory = "../client/dist"
+binding = "ASSETS"
+not_found_handling = "none"
+run_worker_first = true
+
+[vars]
+IMAGE_EXPIRY_HOURS = "24"
+
+[ai]
+binding = "AI"
+
+[[r2_buckets]]
+binding = "IMAGE_BUCKET"
+bucket_name = "cloudflare-image-mcp-images"
+
+[[d1_databases]]
+binding = "PROVIDER_DB"
+database_name = "cloudflare-image-mcp-providers"
+database_id = "c5706517-0b7e-411e-bdfe-8d77e32eba91"
+
+# Deletes images past IMAGE_EXPIRY_HOURS.
+[triggers]
+crons = ["0 * * * *"]
