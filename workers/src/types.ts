@@ -113,6 +113,11 @@ export interface Env {
   IMAGE_BUCKET: R2Bucket;
   PROVIDER_DB?: D1Database; // D1 provider store binding (R1a); credentials managed via admin UI (ADR-001)
   IMAGE_EXPIRY_HOURS: string;
+  /**
+   * Workers AI binding. Used only by a D1 credential whose token is
+   * WORKERS_AI_BINDING_TOKEN; its presence alone enables nothing (ADR-001).
+   */
+  AI?: Ai;
   API_KEYS?: string; // Comma-separated list of valid API keys
   PROVIDER_DATA_KEY?: string; // AES-GCM data key sealing provider tokens in D1; Worker secret
   ADMIN_API_KEY?: string; // Management key gating the /api/admin/* routes; Worker secret, never the bearer gate

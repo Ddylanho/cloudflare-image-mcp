@@ -187,10 +187,24 @@ Optional, and separate from the GitHub Actions deploy.
    and `PROVIDER_DATA_KEY` with values that differ from production.
 4. In the build settings, keep the root directory `/` and set:
    - Build command: `npm --prefix client ci && npm --prefix client run build && npm run build`
-   - Non-production deploy command: `npx wrangler preview --config workers/wrangler.preview.toml`
+   - Non-production deploy command (applies the migrations, then deploys):
+     `cd workers && npx wrangler@4.176.2 d1 migrations apply PROVIDER_DB --remote --config wrangler.preview.toml && cd .. && npx wrangler@4.176.2 preview --config workers/wrangler.preview.toml`
 
 All previews share the one preview database, so a branch that changes the schema
 affects the others.
+
+## Production from Cloudflare Workers Builds
+
+An alternative to the GitHub Actions deploy, configured by
+`workers/wrangler.production.toml`. Use the build command above and this
+production deploy command:
+
+`cd workers && npx wrangler@4.176.2 d1 migrations apply PROVIDER_DB --remote --config wrangler.production.toml && npx wrangler@4.176.2 deploy --config wrangler.production.toml`
+
+Set `API_KEYS` and `PROVIDER_DATA_KEY` as secrets on the Worker. To generate on
+the Worker's own account without an API token, add a `cloudflare` credential
+whose token is `workers-ai-binding`: it runs through the `AI` binding, and
+disabling that credential turns it off.
 
 ## 📋 Troubleshooting
 

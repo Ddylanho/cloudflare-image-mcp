@@ -42,6 +42,8 @@ For project overview, tech stack, and layout see `README.md`.
 - `workers/wrangler.toml` is gitignored (local template only) — never commit it; not authoritative for production.
 - `workers/wrangler.preview.toml` configures Cloudflare pull request previews only —
   never pass it to `wrangler deploy`. Setup: `docs/DEPLOY.md`.
+- `workers/wrangler.production.toml` is the production manifest for Cloudflare
+  Workers Builds; the GitHub Actions deploy does not read it.
 
 Required GitHub Secrets (CI deploy):
 

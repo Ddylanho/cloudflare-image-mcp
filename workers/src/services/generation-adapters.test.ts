@@ -7,7 +7,10 @@
 // an error, and a lone failing account surfaces the failure.
 
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { RestAITransport } from "./generation-adapters.js";
+import {
+  RestAITransport,
+  WORKERS_AI_BINDING_TOKEN,
+} from "./generation-adapters.js";
 import { ProviderPool } from "./provider-pool.js";
 import type { ModelConfig } from "../types.js";
 
@@ -241,5 +244,61 @@ describe("transport error scrubbing", () => {
     expect(message).not.toContain("t-heavy");
     expect(message).not.toContain("heavy-acc");
     expect(message).toContain("[redacted]");
+  });
+});
+
+describe("Workers AI binding credential", () => {
+  const bindingPool = () =>
+    new ProviderPool([
+      {
+        label: "binding",
+        accountId: "acct",
+        apiToken: WORKERS_AI_BINDING_TOKEN,
+        weight: 1,
+        enabled: true,
+      },
+    ]);
+
+  test("runs JSON models on the binding and never calls REST", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const run = vi.fn().mockResolvedValue(Response.json({ image: "aGVsbG8=" }));
+    const transport = new RestAITransport([], bindingPool(), {
+      run,
+    } as unknown as Ai);
+
+    await expect(
+      transport.run(JSON_MODEL.id, { prompt: "a cat" }, JSON_MODEL)
+    ).resolves.toEqual({ image: "aGVsbG8=" });
+    expect(run).toHaveBeenCalledWith(
+      JSON_MODEL.id,
+      { prompt: "a cat" },
+      { returnRawResponse: true }
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test("sends multipart models as a body with its boundary", async () => {
+    let sent = "";
+    const run = vi.fn(async (_id, input) => {
+      expect(input.multipart.contentType).toMatch(/boundary=/);
+      sent = await new Response(input.multipart.body).text();
+      return Response.json({ image: "aGVsbG8=" });
+    });
+    const model = { ...JSON_MODEL, inputFormat: "multipart" } as ModelConfig;
+    await new RestAITransport([], bindingPool(), {
+      run,
+    } as unknown as Ai).run(model.id, { prompt: "a cat" }, model);
+    expect(sent).toContain("a cat");
+  });
+
+  test("fails with a clear error when the Worker has no binding", async () => {
+    await expect(
+      new RestAITransport([], bindingPool()).run(
+        JSON_MODEL.id,
+        { prompt: "a cat" },
+        JSON_MODEL
+      )
+    ).rejects.toThrow("has no AI binding");
   });
 });
